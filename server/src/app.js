@@ -53,7 +53,9 @@ export function createApp({ userRepository, newsService }) {
     }),
   );
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok', newsProvider: newsService.providerName }));
+  app.get('/api/health', (_req, res) =>
+    res.json({ status: 'ok', newsProvider: newsService.providerName, demoMode: newsService.providerName === 'mock' }),
+  );
   app.get('/api/categories', (_req, res) => res.json({ categories: CATEGORIES }));
 
   const authenticated = [requireAuth, loadUser(userRepository)];

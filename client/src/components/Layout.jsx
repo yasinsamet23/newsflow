@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../hooks/useTheme.js';
+import { useDemoMode } from '../hooks/useDemoMode.js';
 import { CompassIcon, HomeIcon, LogoMark, LogoutIcon, MoonIcon, SlidersIcon, SunIcon } from './Icons.jsx';
 
 const NAV_ITEMS = [
@@ -30,6 +31,7 @@ export function Brand() {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const demoMode = useDemoMode();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -64,6 +66,13 @@ export default function Layout() {
       </header>
 
       <main id="main" className="container main">
+        {demoMode && (
+          <div className="demo-banner" role="status">
+            <strong>Demo mode:</strong> no news API key is configured, so sample articles are shown. Add{' '}
+            <code>NEWSAPI_KEY</code> or <code>GUARDIAN_API_KEY</code> to <code>server/.env</code> and restart the
+            server to see real news.
+          </div>
+        )}
         <Outlet />
       </main>
 

@@ -41,6 +41,7 @@ const qs = (params) => {
 };
 
 export const api = {
+  health: () => request('/health'),
   me: () => request('/auth/me'),
   login: (credentials) => request('/auth/login', { method: 'POST', body: credentials }),
   register: (payload) => request('/auth/register', { method: 'POST', body: payload }),

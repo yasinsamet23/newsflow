@@ -112,6 +112,11 @@ describe('News and preferences', () => {
     assert.ok(res.body.articles.length > 0);
   });
 
+  test('health reports demo mode when the sample provider is used', async () => {
+    const res = await agent.get('/api/health').expect(200);
+    assert.equal(res.body.demoMode, true);
+  });
+
   test('categories are public', async () => {
     const app = await buildApp();
     const res = await request(app).get('/api/categories').expect(200);

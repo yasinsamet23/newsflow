@@ -8,7 +8,7 @@ NewsFlow is a news app built with Node.js (Express) and React. Users sign up, pi
 |---|---|
 | Browse by category | Top Stories, Technology, Business, Sports, Science, Health, Entertainment (**Explore** page) |
 | Personalize the feed | Pick categories on the **Interests** page. Choices are saved to the user on the server, and the **My Feed** page is built from them |
-| Dynamic news source | NewsAPI.org (default) or The Guardian. Switch providers in `.env` |
+| Dynamic news source | NewsAPI.org (primary) with The Guardian as an automatic backup. Configure in `.env` |
 | Secure sign-up/sign-in | bcrypt password hashing, JWT in an httpOnly cookie, rate limiting, input validation |
 | API key security | The key lives only in the server's `.env` file and is never sent to the browser. The client fetches news through the backend |
 | Clean, modern UI | Light/dark theme, skeleton loading, a featured story card, news search |
@@ -47,7 +47,7 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 16 API/service tests with node:test + supertest
+npm test           # 22 API/service tests with node:test + supertest
 ```
 
 ## Architecture
@@ -65,7 +65,7 @@ NewsFlow/
 │   │   │   └── news/
 │   │   │       ├── newsService.js     Caching, feed merging, de-duplication
 │   │   │       ├── providerFactory.js Provider selection (Strategy pattern)
-│   │   │       └── providers/         newsapi | guardian | mock
+│   │   │       └── providers/         newsapi | guardian | mock | fallback
 │   │   ├── middleware/          auth, validate (zod), errorHandler
 │   │   ├── validation/          Request schemas
 │   │   ├── routes/              auth, news, users
@@ -87,7 +87,7 @@ NewsFlow/
 - **Strategy and Factory patterns:** To add a new news API, write a provider that implements `fetchByCategory` and `search`.
 - **Dependency injection:** `createApp({ userRepository, newsService })` lets tests run with an in-memory store and a fake provider.
 - **Caching:** Identical requests are served from memory for 10 minutes, and concurrent identical requests are collapsed into one API call. This protects the API quota.
-- **Resilience:** If one category in the feed fails, the others are still shown and the user sees a notice.
+- **Resilience:** If the primary news API fails (error, rate limit, timeout), the request is retried on the backup API, and the failed API is skipped for 5 minutes. If one category in the feed still fails, the others are shown and the user sees a notice.
 
 ## Security
 
