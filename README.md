@@ -1,0 +1,131 @@
+# NewsFlow: A Personalized News Feed
+
+NewsFlow is a news app built with Node.js (Express) and React. Users sign up, pick their interests and get their own feed made from those categories. The interface is designed to work on phones, tablets and desktops.
+
+## Features
+
+| Requirement | How it's met |
+|---|---|
+| Browse by category | Top Stories, Technology, Business, Sports, Science, Health, Entertainment (**Explore** page) |
+| Personalize the feed | Pick categories on the **Interests** page. Choices are saved to the user on the server, and the **My Feed** page is built from them |
+| Dynamic news source | NewsAPI.org (default) or The Guardian. Switch providers in `.env` |
+| Secure sign-up/sign-in | bcrypt password hashing, JWT in an httpOnly cookie, rate limiting, input validation |
+| API key security | The key lives only in the server's `.env` file and is never sent to the browser. The client fetches news through the backend |
+| Clean, modern UI | Light/dark theme, skeleton loading, a featured story card, news search |
+| **Responsive** | Mobile-first CSS, bottom navigation bar on mobile, swipeable category chips, 1/2/3-column grid |
+
+## Getting started
+
+Requirement: Node.js 20 or later.
+
+```bash
+# 1) Install dependencies (root + server + client)
+npm run install:all
+
+# 2) Set up environment variables
+cp server/.env.example server/.env
+#   - JWT_SECRET: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+#   - NEWSAPI_KEY: get a free key at https://newsapi.org/register
+
+# 3) Start in development mode (API :5000 + React :5173)
+npm run dev
+```
+
+Open http://localhost:5173 in your browser.
+
+> If `NEWSAPI_KEY` is left empty, the app automatically falls back to a **demo data** provider, so you can try the whole flow without a key.
+>
+> NewsAPI's free plan only allows requests from `localhost`. In production, use a paid plan or `NEWS_PROVIDER=guardian`.
+
+### Production (single server)
+
+```bash
+npm run build                    # React build -> client/dist
+NODE_ENV=production npm start    # Express serves both the API and the built UI
+```
+
+### Tests
+
+```bash
+npm test           # 16 API/service tests with node:test + supertest
+```
+
+## Architecture
+
+```
+NewsFlow/
+├── server/                      Node.js + Express API
+│   ├── src/
+│   │   ├── config/env.js        Environment variables (single, validated entry point)
+│   │   ├── constants/           Category list (single source of truth)
+│   │   ├── db/JsonStore.js      File-based store (atomic, queued writes)
+│   │   ├── repositories/        Data access layer (Repository pattern)
+│   │   ├── services/
+│   │   │   ├── authService.js   Sign-up/sign-in business logic
+│   │   │   └── news/
+│   │   │       ├── newsService.js     Caching, feed merging, de-duplication
+│   │   │       ├── providerFactory.js Provider selection (Strategy pattern)
+│   │   │       └── providers/         newsapi | guardian | mock
+│   │   ├── middleware/          auth, validate (zod), errorHandler
+│   │   ├── validation/          Request schemas
+│   │   ├── routes/              auth, news, users
+│   │   ├── app.js               App factory (dependency injection)
+│   │   └── index.js             Entry point
+│   └── tests/
+└── client/                      React (Vite)
+    └── src/
+        ├── api/client.js        Single API layer
+        ├── context/AuthContext  Session state
+        ├── hooks/               useArticles (pagination/cancellation), useCategories, useTheme…
+        ├── components/          Layout, ArticleCard, ArticleList, CategoryChips, RouteGuards
+        ├── pages/               My Feed, Explore, Interests, Sign in/Sign up
+        └── styles/global.css    Mobile-first styles
+```
+
+### Software engineering principles applied
+- **Layered architecture:** route → service → repository/provider. Each layer has a single responsibility.
+- **Strategy and Factory patterns:** To add a new news API, write a provider that implements `fetchByCategory` and `search`.
+- **Dependency injection:** `createApp({ userRepository, newsService })` lets tests run with an in-memory store and a fake provider.
+- **Caching:** Identical requests are served from memory for 10 minutes, and concurrent identical requests are collapsed into one API call. This protects the API quota.
+- **Resilience:** If one category in the feed fails, the others are still shown and the user sees a notice.
+
+## Security
+
+- **Passwords** are hashed with bcrypt (cost 12). The hash is never returned in any response.
+- **Sessions:** The JWT is kept in an `httpOnly` + `SameSite=Strict` cookie (+ `Secure` in production). JavaScript cannot read it (XSS protection), and it is not sent on cross-site requests (CSRF protection).
+- **Timing-attack mitigation:** A bcrypt comparison runs even when the user does not exist, and the error message is generic ("Invalid email or password").
+- **Rate limiting:** 20 attempts per 15 minutes on sign-in/sign-up, 300 requests per 15 minutes on the rest of the API.
+- **Input validation:** All bodies and query parameters go through zod schemas. JSON bodies are limited to 10 KB.
+- **Security headers:** Helmet adds CSP, X-Frame-Options and more. CORS is only open to `CLIENT_URL`.
+- **XSS:** Links from external APIs are only accepted if they are `http(s)` (`javascript:` links are dropped). HTML in text is stripped.
+- **API keys:** `.env` is in `.gitignore`, and only `.env.example` is committed. Keys are never logged or shown in error messages. The NewsAPI key is sent in the `X-Api-Key` header instead of the URL.
+
+## Responsive design
+
+| Screen | Layout |
+|---|---|
+| < 640px (phone) | Single-column cards, fixed bottom navigation bar (with `safe-area-inset` support for the iOS notch), horizontally scrolling category chips, a "Save" bar stuck to the bottom of the screen |
+| ≥ 640px | 2-column grid, 3-column interest cards |
+| ≥ 768px (tablet) | The top menu replaces the bottom menu |
+| ≥ 1024px (desktop) | 3-column grid; the first story in the feed is shown as a large "featured" card |
+
+Other improvements:
+- Touch targets of at least 44px.
+- 16px input font size to prevent iOS auto-zoom on focus.
+- Hover effects only run on mouse devices.
+- `prefers-reduced-motion` and `prefers-color-scheme` support.
+- Images are lazy-loaded.
+
+## API endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Sign up (`name`, `email`, `password`) |
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/logout` | Sign out |
+| GET | `/api/auth/me` | Current user |
+| GET | `/api/categories` | Category list (public) |
+| GET | `/api/news/feed?page=1` | Personal feed 🔒 |
+| GET | `/api/news?category=sports&page=1` | Category news 🔒 |
+| GET | `/api/news?q=artificial intelligence` | Search news 🔒 |
+| PUT | `/api/users/me/preferences` | Update interests (`categories: []`) 🔒 |

@@ -1,0 +1,16 @@
+{
+  "name": "newsflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NewsFlow - a personalized news feed built with Node.js and React",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
+    "dev": "concurrently -n server,client -c blue,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

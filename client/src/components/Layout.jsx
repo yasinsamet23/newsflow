@@ -1,0 +1,81 @@
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../hooks/useTheme.js';
+import { CompassIcon, HomeIcon, LogoMark, LogoutIcon, MoonIcon, SlidersIcon, SunIcon } from './Icons.jsx';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'My Feed', Icon: HomeIcon, end: true },
+  { to: '/explore', label: 'Explore', Icon: CompassIcon },
+  { to: '/interests', label: 'Interests', Icon: SlidersIcon },
+];
+
+export function ThemeToggle() {
+  const { theme, toggle } = useTheme();
+  const label = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  return (
+    <button type="button" className="icon-btn" onClick={toggle} aria-label={label} title={label}>
+      {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+    </button>
+  );
+}
+
+export function Brand() {
+  return (
+    <Link to="/" className="brand" aria-label="NewsFlow home">
+      <LogoMark />
+      <span>NewsFlow</span>
+    </Link>
+  );
+}
+
+export default function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <div className="app-shell">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <header className="topbar">
+        <div className="container topbar__inner">
+          <Brand />
+          <nav className="topnav" aria-label="Main menu">
+            {NAV_ITEMS.map(({ to, label, end }) => (
+              <NavLink key={to} to={to} end={end} className="topnav__link">
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="topbar__actions">
+            <ThemeToggle />
+            <div className="user-chip" title={user.email}>
+              <span className="avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+              <span className="user-chip__name">{user.name.split(' ')[0]}</span>
+            </div>
+            <button type="button" className="icon-btn" onClick={handleLogout} aria-label="Sign out" title="Sign out">
+              <LogoutIcon />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" className="container main">
+        <Outlet />
+      </main>
+
+      {/* Bottom navigation bar on mobile for easy thumb reach */}
+      <nav className="bottomnav" aria-label="Mobile menu">
+        {NAV_ITEMS.map(({ to, label, Icon, end }) => (
+          <NavLink key={to} to={to} end={end} className="bottomnav__link">
+            <Icon />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  );
+}
