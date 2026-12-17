@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
+import { DuplicateEmailError } from '../repositories/userRepository.js';
 
 const { jwtSecret, sessionTtlSeconds, bcryptRounds } = config.auth;
 
@@ -20,16 +21,21 @@ export function verifySession(token) {
 export function createAuthService({ userRepository }) {
   return {
     async register({ name, email, password }) {
-      if (userRepository.findByEmail(email)) {
-        throw new AppError(409, 'An account with this email already exists.');
-      }
+      const duplicate = () => new AppError(409, 'An account with this email already exists.');
+      if (await userRepository.findByEmail(email)) throw duplicate();
       const passwordHash = await bcrypt.hash(password, bcryptRounds);
-      const user = await userRepository.create({ name, email, passwordHash });
-      return { user, token: signSession(user.id) };
+      try {
+        const user = await userRepository.create({ name, email, passwordHash });
+        return { user, token: signSession(user.id) };
+      } catch (err) {
+        // Two sign-ups with the same email at the same moment: the storage layer has the final say.
+        if (err instanceof DuplicateEmailError) throw duplicate();
+        throw err;
+      }
     },
 
     async login({ email, password }) {
-      const user = userRepository.findByEmail(email);
+      const user = await userRepository.findByEmail(email);
       const valid = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
       if (!user || !valid) {
         throw new AppError(401, 'Invalid email or password.');

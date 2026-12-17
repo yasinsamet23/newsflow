@@ -48,5 +48,8 @@ export const config = Object.freeze({
     language: process.env.NEWS_LANGUAGE || 'en',
     cacheTtlSeconds: Number(process.env.NEWS_CACHE_TTL_SECONDS) || 600,
   }),
+  // When set, users are stored in MongoDB; otherwise in the JSON file below.
+  mongodbUri: process.env.MONGODB_URI || '',
+  mongodbDb: process.env.MONGODB_DB || 'newsflow',
   dataFile: dataFile === ':memory:' ? dataFile : path.resolve(SERVER_ROOT, dataFile),
 });

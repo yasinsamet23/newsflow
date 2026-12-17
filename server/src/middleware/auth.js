@@ -36,8 +36,8 @@ export function requireAuth(req, _res, next) {
 }
 
 /** Runs after requireAuth; loads the user and invalidates the session if the user was deleted. */
-export const loadUser = (userRepository) => (req, res, next) => {
-  const user = userRepository.findById(req.userId);
+export const loadUser = (userRepository) => async (req, res, next) => {
+  const user = await userRepository.findById(req.userId);
   if (!user) {
     clearSessionCookie(res);
     return next(new AppError(401, 'Invalid session. Please sign in again.'));

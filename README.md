@@ -47,8 +47,23 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 22 API/service tests with node:test + supertest
+npm test           # 26 API/service/repository tests with node:test + supertest
 ```
+
+The MongoDB repository tests run too when a test database is given (a throwaway database is created and dropped):
+
+```bash
+TEST_MONGODB_URI="mongodb+srv://..." npm test
+```
+
+### User storage
+
+| `MONGODB_URI` in `server/.env` | Where users are stored |
+|---|---|
+| Empty (default) | `server/data/db.json`, nothing to install |
+| Set | MongoDB (for example a free MongoDB Atlas cluster) |
+
+The server prints which one it uses on startup, for example `[server] storage: MongoDB (database: newsflow)`. Both implementations share one interface, so no other code changes between them.
 
 ## Architecture
 
@@ -58,8 +73,8 @@ NewsFlow/
 │   ├── src/
 │   │   ├── config/env.js        Environment variables (single, validated entry point)
 │   │   ├── constants/           Category list (single source of truth)
-│   │   ├── db/JsonStore.js      File-based store (atomic, queued writes)
-│   │   ├── repositories/        Data access layer (Repository pattern)
+│   │   ├── db/                  JsonStore (atomic, queued file writes), MongoDB connection
+│   │   ├── repositories/        Data access layer (Repository pattern): JSON file | MongoDB
 │   │   ├── services/
 │   │   │   ├── authService.js   Sign-up/sign-in business logic
 │   │   │   └── news/
@@ -92,6 +107,7 @@ NewsFlow/
 ## Security
 
 - **Passwords** are hashed with bcrypt (cost 12). The hash is never returned in any response.
+- **Unique emails** are enforced by the storage layer too (a unique index in MongoDB), so two simultaneous sign-ups with the same email cannot both succeed.
 - **Sessions:** The JWT is kept in an `httpOnly` + `SameSite=Strict` cookie (+ `Secure` in production). JavaScript cannot read it (XSS protection), and it is not sent on cross-site requests (CSRF protection).
 - **Timing-attack mitigation:** A bcrypt comparison runs even when the user does not exist, and the error message is generic ("Invalid email or password").
 - **Rate limiting:** 20 attempts per 15 minutes on sign-in/sign-up, 300 requests per 15 minutes on the rest of the API.
