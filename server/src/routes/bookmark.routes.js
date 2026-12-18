@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../middleware/validate.js';
-import { bookmarkSchema, bookmarkParamsSchema } from '../validation/schemas.js';
+import { articleSchema, bookmarkParamsSchema } from '../validation/schemas.js';
 import { BookmarkLimitError } from '../repositories/bookmarkRepository.js';
 import { buildArticle } from '../utils/article.js';
 import { AppError } from '../utils/AppError.js';
@@ -15,7 +15,7 @@ export function createBookmarkRouter({ bookmarkRepository }) {
   });
 
   // POST /api/bookmarks  { title, url, description, imageUrl, source, author, publishedAt, category }
-  router.post('/', validate({ body: bookmarkSchema }), async (req, res) => {
+  router.post('/', validate({ body: articleSchema }), async (req, res) => {
     // The same clean-up as articles from the news APIs; the id is derived from the URL on the server.
     const article = buildArticle(req.valid.body);
     try {

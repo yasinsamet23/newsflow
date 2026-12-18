@@ -612,6 +612,63 @@ img {
   transform: translateX(-50%);
 }
 
+/* Stories the user already opened are dimmed; hovering brings them back to full strength */
+.card--read .card__media,
+.card--read .card__body {
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+.card--read:hover .card__media,
+.card--read:hover .card__body {
+  opacity: 1;
+}
+
+.card__read {
+  margin-left: auto;
+  color: var(--success);
+  font-weight: 700;
+}
+
+/* Saved / History tabs */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.tabs__link {
+  padding: 8px 18px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabs__link.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.history-bar__text {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
 .card--skeleton .card__body {
   gap: 10px;
 }

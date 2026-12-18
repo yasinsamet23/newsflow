@@ -25,7 +25,7 @@ export function verifySession(token) {
   return jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
 }
 
-export function createAuthService({ userRepository, bookmarkRepository }) {
+export function createAuthService({ userRepository, bookmarkRepository, historyRepository }) {
   async function checkPassword(user, password, field) {
     if (!(await bcrypt.compare(password, user.passwordHash))) {
       const message = 'Your current password is incorrect.';
@@ -68,9 +68,10 @@ export function createAuthService({ userRepository, bookmarkRepository }) {
     /** Deletes the user and everything stored about them (right to erasure). */
     async deleteAccount(user, { password }) {
       await checkPassword(user, password, 'password');
-      // Saved articles first: if this fails the account still exists and the user can retry,
-      // so no data is left behind without an owner.
+      // Saved articles and reading history first: if this fails the account still exists
+      // and the user can retry, so no data is left behind without an owner.
       await bookmarkRepository.removeAllForUser(user.id);
+      await historyRepository.clear(user.id);
       await userRepository.delete(user.id);
     },
   };

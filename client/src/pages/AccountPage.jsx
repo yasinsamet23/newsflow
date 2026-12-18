@@ -138,7 +138,7 @@ function DeleteAccount() {
   return (
     <form onSubmit={handleSubmit} noValidate>
       <p className="panel__text">
-        This permanently deletes your account, your interests
+        This permanently deletes your account, your interests, your reading history
         {saved > 0 ? ` and your ${saved} saved ${saved === 1 ? 'story' : 'stories'}` : ' and your saved stories'}.
         This cannot be undone.
       </p>

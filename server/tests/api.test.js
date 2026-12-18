@@ -9,15 +9,17 @@ const { createApp } = await import('../src/app.js');
 const { JsonStore } = await import('../src/db/JsonStore.js');
 const { createUserRepository } = await import('../src/repositories/userRepository.js');
 const { createBookmarkRepository } = await import('../src/repositories/bookmarkRepository.js');
+const { createHistoryRepository } = await import('../src/repositories/historyRepository.js');
 const { createNewsService } = await import('../src/services/news/newsService.js');
 const { createMockProvider } = await import('../src/services/news/providers/mockProvider.js');
 
 async function buildApp() {
-  const store = new JsonStore(':memory:', { users: [], bookmarks: [] });
+  const store = new JsonStore(':memory:', { users: [], bookmarks: [], history: [] });
   await store.init();
   return createApp({
     userRepository: createUserRepository(store),
     bookmarkRepository: createBookmarkRepository(store),
+    historyRepository: createHistoryRepository(store),
     newsService: createNewsService({ provider: createMockProvider() }),
   });
 }
@@ -245,10 +247,11 @@ describe('Account management', () => {
     await request(app).post('/api/auth/login').send({ email: user.email, password: newPassword }).expect(200);
   });
 
-  test('deleting the account needs the password and removes the user and their bookmarks', async () => {
+  test('deleting the account needs the password and removes the user, bookmarks and history', async () => {
     const agent = request.agent(app);
     await agent.post('/api/auth/login').send({ email: user.email, password: newPassword }).expect(200);
     await agent.post('/api/bookmarks').send(story).expect(201);
+    await agent.post('/api/history').send(story).expect(201);
 
     await agent.delete('/api/users/me').send({ password: 'wrong999' }).expect(400);
     await agent.delete('/api/users/me').send({}).expect(400);
@@ -263,5 +266,50 @@ describe('Account management', () => {
     const again = request.agent(app);
     await again.post('/api/auth/register').send(user).expect(201);
     assert.deepEqual((await again.get('/api/bookmarks').expect(200)).body.bookmarks, []);
+    assert.deepEqual((await again.get('/api/history').expect(200)).body.history, []);
+  });
+});
+
+describe('Reading history', () => {
+  let app;
+  let agent;
+  const story = (n) => ({ title: `Story ${n}`, url: `https://example.com/read/${n}`, category: 'sports' });
+
+  before(async () => {
+    app = await buildApp();
+    agent = request.agent(app);
+    await agent.post('/api/auth/register').send(validUser).expect(201);
+  });
+
+  test('reading history requires authentication', async () => {
+    await request(app).get('/api/history').expect(401);
+    await request(app).post('/api/history').send(story(1)).expect(401);
+    await request(app).delete('/api/history').expect(401);
+  });
+
+  test('opened articles are listed most recent first, once each', async () => {
+    const res = await agent.post('/api/history').send(story(1)).expect(201);
+    assert.match(res.body.entry.id, /^[a-f0-9]{16}$/);
+    assert.ok(res.body.entry.readAt);
+    await agent.post('/api/history').send(story(2)).expect(201);
+    await agent.post('/api/history').send(story(1)).expect(201);
+    const { history } = (await agent.get('/api/history').expect(200)).body;
+    assert.deepEqual(history.map((e) => e.title), ['Story 1', 'Story 2']);
+    assert.equal(history[0].userId, undefined);
+  });
+
+  test('unsafe links are rejected', async () => {
+    await agent.post('/api/history').send({ ...story(3), url: 'javascript:alert(1)' }).expect(400);
+  });
+
+  test('history is private and can be cleared', async () => {
+    const other = request.agent(app);
+    await other.post('/api/auth/register').send({ ...validUser, email: 'reader@example.com' }).expect(201);
+    assert.deepEqual((await other.get('/api/history').expect(200)).body.history, []);
+    await other.delete('/api/history').expect(204);
+    assert.equal((await agent.get('/api/history').expect(200)).body.history.length, 2);
+
+    await agent.delete('/api/history').expect(204);
+    assert.deepEqual((await agent.get('/api/history').expect(200)).body.history, []);
   });
 });

@@ -91,8 +91,11 @@ const optionalText = (max) =>
     .nullish()
     .transform((v) => v || null);
 
-/** An article sent by the client to be saved. Unknown fields (and any client-side id) are dropped. */
-export const bookmarkSchema = z.object({
+/**
+ * An article sent by the client (to save it, or to mark it as read).
+ * Unknown fields (and any client-side id) are dropped; the server derives the id from the URL.
+ */
+export const articleSchema = z.object({
   title: z.string({ error: 'Title is required.' }).trim().min(1, 'Title is required.').max(300, 'Title is too long.'),
   url: z
     .string({ error: 'A link is required.' })

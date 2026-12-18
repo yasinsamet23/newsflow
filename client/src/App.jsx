@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { BookmarksProvider } from './context/BookmarksContext.jsx';
+import { HistoryProvider } from './context/HistoryContext.jsx';
 import { GuestRoute, ProtectedRoute } from './components/RouteGuards.jsx';
 import Layout from './components/Layout.jsx';
 import AuthPage from './pages/AuthPage.jsx';
@@ -24,13 +25,16 @@ export default function App() {
             <Route
               element={
                 <BookmarksProvider>
-                  <Layout />
+                  <HistoryProvider>
+                    <Layout />
+                  </HistoryProvider>
                 </BookmarksProvider>
               }
             >
               <Route index element={<FeedPage />} />
               <Route path="/explore" element={<ExplorePage />} />
-              <Route path="/saved" element={<SavedPage />} />
+              <Route path="/saved" element={<SavedPage tab="saved" />} />
+              <Route path="/saved/history" element={<SavedPage tab="history" />} />
               <Route path="/interests" element={<PreferencesPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="*" element={<NotFoundPage />} />

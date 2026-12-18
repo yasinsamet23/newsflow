@@ -6,6 +6,8 @@ import { createUserRepository } from './repositories/userRepository.js';
 import { createMongoUserRepository } from './repositories/mongoUserRepository.js';
 import { createBookmarkRepository } from './repositories/bookmarkRepository.js';
 import { createMongoBookmarkRepository } from './repositories/mongoBookmarkRepository.js';
+import { createHistoryRepository } from './repositories/historyRepository.js';
+import { createMongoHistoryRepository } from './repositories/mongoHistoryRepository.js';
 import { createNewsProvider } from './services/news/providerFactory.js';
 import { createNewsService } from './services/news/newsService.js';
 
@@ -17,15 +19,17 @@ async function createStorage() {
       label: `MongoDB (database: ${config.mongodbDb})`,
       userRepository: await createMongoUserRepository(db),
       bookmarkRepository: await createMongoBookmarkRepository(db),
+      historyRepository: await createMongoHistoryRepository(db),
       close: () => client.close(),
     };
   }
-  const store = new JsonStore(config.dataFile, { users: [], bookmarks: [] });
+  const store = new JsonStore(config.dataFile, { users: [], bookmarks: [], history: [] });
   await store.init();
   return {
     label: `JSON file (${config.dataFile})`,
     userRepository: createUserRepository(store),
     bookmarkRepository: createBookmarkRepository(store),
+    historyRepository: createHistoryRepository(store),
     close: async () => {},
   };
 }
@@ -46,6 +50,7 @@ const newsService = createNewsService({
 const app = createApp({
   userRepository: storage.userRepository,
   bookmarkRepository: storage.bookmarkRepository,
+  historyRepository: storage.historyRepository,
   newsService,
 });
 

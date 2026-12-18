@@ -27,7 +27,18 @@ export function StateMessage({ emoji, title, children, action }) {
 }
 
 /** Handles loading / error / empty / list states in one place. */
-export default function ArticleList({ articles, status, error, hasMore, loadingMore, loadMore, retry, featureFirst, emptyText }) {
+export default function ArticleList({
+  articles,
+  status,
+  error,
+  hasMore,
+  loadingMore,
+  loadMore,
+  retry,
+  featureFirst,
+  emptyText,
+  showRead = true,
+}) {
   const labelFor = useCategoryLabel();
 
   if (status === 'loading') {
@@ -63,6 +74,7 @@ export default function ArticleList({ articles, status, error, hasMore, loadingM
             article={article}
             categoryLabel={labelFor(article.category)}
             featured={featureFirst && i === 0}
+            showRead={showRead}
           />
         ))}
       </div>

@@ -22,7 +22,8 @@ The live demo gets real news from The Guardian and stores users in MongoDB Atlas
 | Secure sign-up/sign-in | bcrypt password hashing, JWT in an httpOnly cookie, rate limiting, input validation |
 | API key security | The key lives only in the server's `.env` file and is never sent to the browser. The client fetches news through the backend |
 | Save for later | A star on every story saves it to the **Saved** page. Bookmarks belong to the user's account, so they are there on any device |
-| Account and data control | On the **Account** page users can change their password (other devices are signed out) or delete their account, which removes the user and all of their saved articles from the database |
+| Reading history | Opened stories are dimmed and marked "✓ Read". The **History** tab (next to Saved) lists the last 100 opened stories and can be cleared at any time |
+| Account and data control | On the **Account** page users can change their password (other devices are signed out) or delete their account, which removes the user, their saved articles and their reading history from the database |
 | Clean, modern UI | Light/dark theme, skeleton loading, a featured story card, news search |
 | **Responsive** | Mobile-first CSS, bottom navigation bar on mobile, swipeable category chips, 1/2/3-column grid |
 
@@ -59,10 +60,10 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 44 API/service/repository tests with node:test + supertest
+npm test           # 53 API/service/repository tests with node:test + supertest
 ```
 
-The MongoDB repository tests (users and bookmarks) run too when a test database is given (a throwaway database is created and dropped):
+The MongoDB repository tests (users, bookmarks and reading history) run too when a test database is given (a throwaway database is created and dropped):
 
 ```bash
 TEST_MONGODB_URI="mongodb+srv://..." npm test
@@ -70,10 +71,10 @@ TEST_MONGODB_URI="mongodb+srv://..." npm test
 
 ### User storage
 
-| `MONGODB_URI` in `server/.env` | Where users and saved articles are stored |
+| `MONGODB_URI` in `server/.env` | Where users, saved articles and reading history are stored |
 |---|---|
 | Empty (default) | `server/data/db.json`, nothing to install |
-| Set | MongoDB (for example a free MongoDB Atlas cluster), in the `users` and `bookmarks` collections |
+| Set | MongoDB (for example a free MongoDB Atlas cluster), in the `users`, `bookmarks` and `history` collections |
 
 The server prints which one it uses on startup, for example `[server] storage: MongoDB (database: newsflow)`. Both implementations share one interface, so no other code changes between them.
 
@@ -86,7 +87,7 @@ NewsFlow/
 │   │   ├── config/env.js        Environment variables (single, validated entry point)
 │   │   ├── constants/           Category list (single source of truth)
 │   │   ├── db/                  JsonStore (atomic, queued file writes), MongoDB connection
-│   │   ├── repositories/        Data access layer (Repository pattern) for users and bookmarks: JSON file | MongoDB
+│   │   ├── repositories/        Data access layer (Repository pattern) for users, bookmarks and history: JSON file | MongoDB
 │   │   ├── services/
 │   │   │   ├── authService.js   Sign-up/sign-in business logic
 │   │   │   └── news/
@@ -95,24 +96,24 @@ NewsFlow/
 │   │   │       └── providers/         newsapi | guardian | mock | fallback
 │   │   ├── middleware/          auth, validate (zod), errorHandler
 │   │   ├── validation/          Request schemas
-│   │   ├── routes/              auth, news, users, bookmarks
+│   │   ├── routes/              auth, news, users, bookmarks, history
 │   │   ├── app.js               App factory (dependency injection)
 │   │   └── index.js             Entry point
 │   └── tests/
 └── client/                      React (Vite)
     └── src/
         ├── api/client.js        Single API layer
-        ├── context/             AuthContext (session), BookmarksContext (saved articles)
+        ├── context/             AuthContext (session), BookmarksContext (saved articles), HistoryContext (reading history)
         ├── hooks/               useArticles (pagination/cancellation), useCategories, useTheme…
         ├── components/          Layout, ArticleCard, BookmarkButton, ArticleList, FormField, CategoryChips, RouteGuards
-        ├── pages/               My Feed, Explore, Saved, Interests, Account, Sign in/Sign up
+        ├── pages/               My Feed, Explore, Saved/History, Interests, Account, Sign in/Sign up
         └── styles/global.css    Mobile-first styles
 ```
 
 ### Software engineering principles applied
 - **Layered architecture:** route → service → repository/provider. Each layer has a single responsibility.
 - **Strategy and Factory patterns:** To add a new news API, write a provider that implements `fetchByCategory` and `search`.
-- **Dependency injection:** `createApp({ userRepository, bookmarkRepository, newsService })` lets tests run with an in-memory store and a fake provider.
+- **Dependency injection:** `createApp({ userRepository, bookmarkRepository, historyRepository, newsService })` lets tests run with an in-memory store and a fake provider.
 - **Caching:** Identical requests are served from memory for 10 minutes, and concurrent identical requests are collapsed into one API call. This protects the API quota.
 - **Resilience:** If the primary news API fails (error, rate limit, timeout), the request is retried on the backup API, and the failed API is skipped for 5 minutes. If one category in the feed still fails, the others are shown and the user sees a notice.
 
@@ -120,7 +121,8 @@ NewsFlow/
 
 - **Passwords** are hashed with bcrypt (cost 12). The hash is never returned in any response.
 - **Password changes** require the current password and sign out every other device: each session carries the user's session version, which a password change increases.
-- **Right to erasure:** Deleting the account (password required) removes the user record and every saved article. Saved articles are deleted first, so a failure never leaves data without an owner.
+- **Right to erasure:** Deleting the account (password required) removes the user record, every saved article and the reading history. Those are deleted first, so a failure never leaves data without an owner.
+- **Reading history** keeps only what is needed (the article and when it was opened), only the last 100 entries per user, is visible only to its owner and can be cleared from the History tab.
 - **Bookmarks** are private to their owner: every query is scoped to the signed-in user, the article is re-validated and cleaned on the server (only http/https links, HTML stripped, the id is derived from the URL on the server), and each user can save at most 200 articles.
 - **Unique emails** are enforced by the storage layer too (a unique index in MongoDB), so two simultaneous sign-ups with the same email cannot both succeed.
 - **Sessions:** The JWT is kept in an `httpOnly` + `SameSite=Strict` cookie (+ `Secure` in production). JavaScript cannot read it (XSS protection), and it is not sent on cross-site requests (CSRF protection).
@@ -165,3 +167,6 @@ Other improvements:
 | GET | `/api/bookmarks` | Saved articles, newest first 🔒 |
 | POST | `/api/bookmarks` | Save an article (`title`, `url`, optional `description`, `imageUrl`, `source`, `author`, `publishedAt`, `category`). 201 when new, 200 when already saved 🔒 |
 | DELETE | `/api/bookmarks/:id` | Remove a saved article 🔒 |
+| GET | `/api/history` | Recently opened articles, most recent first 🔒 |
+| POST | `/api/history` | Mark an article as read (same fields as a bookmark) 🔒 |
+| DELETE | `/api/history` | Clear the reading history 🔒 |
