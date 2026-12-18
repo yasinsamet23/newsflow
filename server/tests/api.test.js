@@ -8,14 +8,16 @@ const { default: request } = await import('supertest');
 const { createApp } = await import('../src/app.js');
 const { JsonStore } = await import('../src/db/JsonStore.js');
 const { createUserRepository } = await import('../src/repositories/userRepository.js');
+const { createBookmarkRepository } = await import('../src/repositories/bookmarkRepository.js');
 const { createNewsService } = await import('../src/services/news/newsService.js');
 const { createMockProvider } = await import('../src/services/news/providers/mockProvider.js');
 
 async function buildApp() {
-  const store = new JsonStore(':memory:', { users: [] });
+  const store = new JsonStore(':memory:', { users: [], bookmarks: [] });
   await store.init();
   return createApp({
     userRepository: createUserRepository(store),
+    bookmarkRepository: createBookmarkRepository(store),
     newsService: createNewsService({ provider: createMockProvider() }),
   });
 }
@@ -121,5 +123,80 @@ describe('News and preferences', () => {
     const app = await buildApp();
     const res = await request(app).get('/api/categories').expect(200);
     assert.ok(res.body.categories.some((c) => c.id === 'technology' && c.label === 'Technology'));
+  });
+});
+
+describe('Bookmarks', () => {
+  let app;
+  let agent;
+  const article = {
+    title: 'A story worth keeping',
+    description: '<b>Short</b> summary',
+    url: 'https://example.com/news/story-1',
+    imageUrl: 'javascript:alert(1)',
+    source: 'Example News',
+    author: null,
+    publishedAt: '2026-12-01T10:00:00Z',
+    category: 'technology',
+    id: 'client-side-id-is-ignored',
+  };
+
+  before(async () => {
+    app = await buildApp();
+    agent = request.agent(app);
+    await agent.post('/api/auth/register').send(validUser).expect(201);
+  });
+
+  test('bookmarks require authentication', async () => {
+    await request(app).get('/api/bookmarks').expect(401);
+    await request(app).post('/api/bookmarks').send(article).expect(401);
+  });
+
+  test('saving an article returns a cleaned copy with a server-side id', async () => {
+    const res = await agent.post('/api/bookmarks').send(article).expect(201);
+    const { bookmark } = res.body;
+    assert.match(bookmark.id, /^[a-f0-9]{16}$/);
+    assert.equal(bookmark.title, article.title);
+    assert.equal(bookmark.description, 'Short summary');
+    assert.equal(bookmark.imageUrl, null);
+    assert.equal(bookmark.userId, undefined);
+    assert.ok(bookmark.savedAt);
+  });
+
+  test('saving the same article again does not create a duplicate', async () => {
+    await agent.post('/api/bookmarks').send(article).expect(200);
+    const res = await agent.get('/api/bookmarks').expect(200);
+    assert.equal(res.body.bookmarks.length, 1);
+  });
+
+  test('the list is newest first and private to each user', async () => {
+    await agent.post('/api/bookmarks').send({ ...article, url: 'https://example.com/news/story-2' }).expect(201);
+    const res = await agent.get('/api/bookmarks').expect(200);
+    assert.deepEqual(
+      res.body.bookmarks.map((b) => b.url),
+      ['https://example.com/news/story-2', 'https://example.com/news/story-1'],
+    );
+
+    const other = request.agent(app);
+    await other.post('/api/auth/register').send({ ...validUser, email: 'other@example.com' }).expect(201);
+    assert.deepEqual((await other.get('/api/bookmarks').expect(200)).body.bookmarks, []);
+    // Another user cannot delete someone else's bookmark.
+    await other.delete(`/api/bookmarks/${res.body.bookmarks[0].id}`).expect(204);
+    assert.equal((await agent.get('/api/bookmarks').expect(200)).body.bookmarks.length, 2);
+  });
+
+  test('unsafe or invalid input is rejected', async () => {
+    await agent.post('/api/bookmarks').send({ ...article, url: 'javascript:alert(1)' }).expect(400);
+    await agent.post('/api/bookmarks').send({ ...article, title: '' }).expect(400);
+    await agent.post('/api/bookmarks').send({ ...article, category: 'hacking' }).expect(400);
+    await agent.delete('/api/bookmarks/not-an-id').expect(400);
+  });
+
+  test('a bookmark can be removed, and removing it again is harmless', async () => {
+    const { bookmarks } = (await agent.get('/api/bookmarks').expect(200)).body;
+    await agent.delete(`/api/bookmarks/${bookmarks[0].id}`).expect(204);
+    await agent.delete(`/api/bookmarks/${bookmarks[0].id}`).expect(204);
+    const res = await agent.get('/api/bookmarks').expect(200);
+    assert.deepEqual(res.body.bookmarks.map((b) => b.id), [bookmarks[1].id]);
   });
 });

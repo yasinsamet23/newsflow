@@ -21,6 +21,7 @@ The live demo gets real news from The Guardian and stores users in MongoDB Atlas
 | Dynamic news source | NewsAPI.org (primary) with The Guardian as an automatic backup. Configure in `.env` |
 | Secure sign-up/sign-in | bcrypt password hashing, JWT in an httpOnly cookie, rate limiting, input validation |
 | API key security | The key lives only in the server's `.env` file and is never sent to the browser. The client fetches news through the backend |
+| Save for later | A star on every story saves it to the **Saved** page. Bookmarks belong to the user's account, so they are there on any device |
 | Clean, modern UI | Light/dark theme, skeleton loading, a featured story card, news search |
 | **Responsive** | Mobile-first CSS, bottom navigation bar on mobile, swipeable category chips, 1/2/3-column grid |
 
@@ -57,10 +58,10 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 26 API/service/repository tests with node:test + supertest
+npm test           # 38 API/service/repository tests with node:test + supertest
 ```
 
-The MongoDB repository tests run too when a test database is given (a throwaway database is created and dropped):
+The MongoDB repository tests (users and bookmarks) run too when a test database is given (a throwaway database is created and dropped):
 
 ```bash
 TEST_MONGODB_URI="mongodb+srv://..." npm test
@@ -68,10 +69,10 @@ TEST_MONGODB_URI="mongodb+srv://..." npm test
 
 ### User storage
 
-| `MONGODB_URI` in `server/.env` | Where users are stored |
+| `MONGODB_URI` in `server/.env` | Where users and saved articles are stored |
 |---|---|
 | Empty (default) | `server/data/db.json`, nothing to install |
-| Set | MongoDB (for example a free MongoDB Atlas cluster) |
+| Set | MongoDB (for example a free MongoDB Atlas cluster), in the `users` and `bookmarks` collections |
 
 The server prints which one it uses on startup, for example `[server] storage: MongoDB (database: newsflow)`. Both implementations share one interface, so no other code changes between them.
 
@@ -84,7 +85,7 @@ NewsFlow/
 │   │   ├── config/env.js        Environment variables (single, validated entry point)
 │   │   ├── constants/           Category list (single source of truth)
 │   │   ├── db/                  JsonStore (atomic, queued file writes), MongoDB connection
-│   │   ├── repositories/        Data access layer (Repository pattern): JSON file | MongoDB
+│   │   ├── repositories/        Data access layer (Repository pattern) for users and bookmarks: JSON file | MongoDB
 │   │   ├── services/
 │   │   │   ├── authService.js   Sign-up/sign-in business logic
 │   │   │   └── news/
@@ -93,30 +94,31 @@ NewsFlow/
 │   │   │       └── providers/         newsapi | guardian | mock | fallback
 │   │   ├── middleware/          auth, validate (zod), errorHandler
 │   │   ├── validation/          Request schemas
-│   │   ├── routes/              auth, news, users
+│   │   ├── routes/              auth, news, users, bookmarks
 │   │   ├── app.js               App factory (dependency injection)
 │   │   └── index.js             Entry point
 │   └── tests/
 └── client/                      React (Vite)
     └── src/
         ├── api/client.js        Single API layer
-        ├── context/AuthContext  Session state
+        ├── context/             AuthContext (session), BookmarksContext (saved articles)
         ├── hooks/               useArticles (pagination/cancellation), useCategories, useTheme…
-        ├── components/          Layout, ArticleCard, ArticleList, CategoryChips, RouteGuards
-        ├── pages/               My Feed, Explore, Interests, Sign in/Sign up
+        ├── components/          Layout, ArticleCard, BookmarkButton, ArticleList, CategoryChips, RouteGuards
+        ├── pages/               My Feed, Explore, Saved, Interests, Sign in/Sign up
         └── styles/global.css    Mobile-first styles
 ```
 
 ### Software engineering principles applied
 - **Layered architecture:** route → service → repository/provider. Each layer has a single responsibility.
 - **Strategy and Factory patterns:** To add a new news API, write a provider that implements `fetchByCategory` and `search`.
-- **Dependency injection:** `createApp({ userRepository, newsService })` lets tests run with an in-memory store and a fake provider.
+- **Dependency injection:** `createApp({ userRepository, bookmarkRepository, newsService })` lets tests run with an in-memory store and a fake provider.
 - **Caching:** Identical requests are served from memory for 10 minutes, and concurrent identical requests are collapsed into one API call. This protects the API quota.
 - **Resilience:** If the primary news API fails (error, rate limit, timeout), the request is retried on the backup API, and the failed API is skipped for 5 minutes. If one category in the feed still fails, the others are shown and the user sees a notice.
 
 ## Security
 
 - **Passwords** are hashed with bcrypt (cost 12). The hash is never returned in any response.
+- **Bookmarks** are private to their owner: every query is scoped to the signed-in user, the article is re-validated and cleaned on the server (only http/https links, HTML stripped, the id is derived from the URL on the server), and each user can save at most 200 articles.
 - **Unique emails** are enforced by the storage layer too (a unique index in MongoDB), so two simultaneous sign-ups with the same email cannot both succeed.
 - **Sessions:** The JWT is kept in an `httpOnly` + `SameSite=Strict` cookie (+ `Secure` in production). JavaScript cannot read it (XSS protection), and it is not sent on cross-site requests (CSRF protection).
 - **Timing-attack mitigation:** A bcrypt comparison runs even when the user does not exist, and the error message is generic ("Invalid email or password").
@@ -155,3 +157,6 @@ Other improvements:
 | GET | `/api/news?category=sports&page=1` | Category news 🔒 |
 | GET | `/api/news?q=artificial intelligence` | Search news 🔒 |
 | PUT | `/api/users/me/preferences` | Update interests (`categories: []`) 🔒 |
+| GET | `/api/bookmarks` | Saved articles, newest first 🔒 |
+| POST | `/api/bookmarks` | Save an article (`title`, `url`, optional `description`, `imageUrl`, `source`, `author`, `publishedAt`, `category`). 201 when new, 200 when already saved 🔒 |
+| DELETE | `/api/bookmarks/:id` | Remove a saved article 🔒 |

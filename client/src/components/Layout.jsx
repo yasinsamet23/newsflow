@@ -2,11 +2,12 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../hooks/useTheme.js';
 import { useDemoMode } from '../hooks/useDemoMode.js';
-import { CompassIcon, HomeIcon, LogoMark, LogoutIcon, MoonIcon, SlidersIcon, SunIcon } from './Icons.jsx';
+import { CompassIcon, HomeIcon, LogoMark, LogoutIcon, MoonIcon, SlidersIcon, StarIcon, SunIcon } from './Icons.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'My Feed', Icon: HomeIcon, end: true },
   { to: '/explore', label: 'Explore', Icon: CompassIcon },
+  { to: '/saved', label: 'Saved', Icon: StarIcon },
   { to: '/interests', label: 'Interests', Icon: SlidersIcon },
 ];
 

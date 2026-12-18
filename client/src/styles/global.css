@@ -321,7 +321,7 @@ img {
   inset: auto 0 0 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   height: calc(var(--bottomnav-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -443,6 +443,7 @@ img {
 }
 
 .card {
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -542,6 +543,53 @@ img {
   font-size: 0.92rem;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
+}
+
+/* Save (star) button, on top of the card image; outside the link so it never opens the story */
+.bookmark-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 0.55);
+  color: #fff;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: background-color 0.15s, transform 0.15s;
+}
+
+.bookmark-btn:hover {
+  background: rgb(15 23 42 / 0.75);
+}
+
+.bookmark-btn:active {
+  transform: scale(0.9);
+}
+
+.bookmark-btn--on {
+  color: #facc15;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + 16px);
+  z-index: 30;
+  max-width: min(92vw, 420px);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 0.9rem;
+  transform: translateX(-50%);
 }
 
 .card--skeleton .card__body {
@@ -1022,6 +1070,10 @@ img {
 
   .bottomnav {
     display: none;
+  }
+
+  .toast {
+    bottom: 24px;
   }
 
   .main {

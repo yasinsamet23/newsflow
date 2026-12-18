@@ -14,6 +14,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createNewsRouter } from './routes/news.routes.js';
 import { createUserRouter } from './routes/user.routes.js';
+import { createBookmarkRouter } from './routes/bookmark.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -22,7 +23,7 @@ const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
  * Builds the Express app. Dependencies are injected from outside (dependency injection),
  * so tests can use an in-memory store and a fake news provider.
  */
-export function createApp({ userRepository, newsService }) {
+export function createApp({ userRepository, bookmarkRepository, newsService }) {
   const app = express();
   const authService = createAuthService({ userRepository });
 
@@ -62,6 +63,7 @@ export function createApp({ userRepository, newsService }) {
   app.use('/api/auth', createAuthRouter({ authService, userRepository }));
   app.use('/api/news', ...authenticated, createNewsRouter({ newsService }));
   app.use('/api/users', ...authenticated, createUserRouter({ userRepository }));
+  app.use('/api/bookmarks', ...authenticated, createBookmarkRouter({ bookmarkRepository }));
   app.use('/api', notFound);
 
   // In production, serve the React build from the same server (single origin => cookies just work).

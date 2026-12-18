@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { metaFor } from '../constants/categoryMeta.js';
 import { isSafeUrl, timeAgo } from '../utils/format.js';
+import BookmarkButton from './BookmarkButton.jsx';
 
 function ArticleCard({ article, categoryLabel, featured = false }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -37,6 +38,7 @@ function ArticleCard({ article, categoryLabel, featured = false }) {
           {article.description && <p className="card__desc">{article.description}</p>}
         </div>
       </a>
+      <BookmarkButton article={article} />
     </article>
   );
 }

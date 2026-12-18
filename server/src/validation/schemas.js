@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_IDS, isValidCategory } from '../constants/categories.js';
 import { MAX_PAGE } from '../services/news/newsService.js';
+import { safeUrl } from '../utils/article.js';
 
 const email = z
   .string({ error: 'Email is required.' })
@@ -55,3 +56,35 @@ export const newsQuerySchema = z
   .refine((v) => v.category || v.q, { message: 'A category or search query is required.' });
 
 export const feedQuerySchema = z.object({ page });
+
+const optionalText = (max) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => v || null);
+
+/** An article sent by the client to be saved. Unknown fields (and any client-side id) are dropped. */
+export const bookmarkSchema = z.object({
+  title: z.string({ error: 'Title is required.' }).trim().min(1, 'Title is required.').max(300, 'Title is too long.'),
+  url: z
+    .string({ error: 'A link is required.' })
+    .max(2048, 'Link is too long.')
+    .refine((v) => safeUrl(v) !== null, 'Only http(s) links can be saved.'),
+  description: optionalText(1000),
+  imageUrl: z.string().max(2048).nullish(),
+  source: optionalText(100),
+  author: optionalText(200),
+  publishedAt: z
+    .string()
+    .max(40)
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid publish date.')
+    .nullish(),
+  category: category.nullish(),
+});
+
+/** Article ids are the first 16 hex characters of the SHA-1 of the article URL. */
+export const bookmarkParamsSchema = z.object({
+  id: z.string().regex(/^[a-f0-9]{16}$/, 'Invalid article id.'),
+});

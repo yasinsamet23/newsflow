@@ -50,4 +50,7 @@ export const api = {
   feed: ({ page }, signal) => request(`/news/feed${qs({ page })}`, { signal }),
   news: ({ category, q, page }, signal) => request(`/news${qs({ category, q, page })}`, { signal }),
   updatePreferences: (categories) => request('/users/me/preferences', { method: 'PUT', body: { categories } }),
+  bookmarks: (signal) => request('/bookmarks', { signal }),
+  addBookmark: (article) => request('/bookmarks', { method: 'POST', body: article }),
+  removeBookmark: (id) => request(`/bookmarks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
