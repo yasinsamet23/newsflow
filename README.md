@@ -2,6 +2,16 @@
 
 NewsFlow is a news app built with Node.js (Express) and React. Users sign up, pick their interests and get their own feed made from those categories. The interface is designed to work on phones, tablets and desktops.
 
+## Live demo
+
+**https://newsflow-01x8.onrender.com**
+
+Sign up with any email to try it. No API key or setup is needed.
+
+> The demo runs on Render's free plan, which puts the server to sleep after 15 minutes without visitors. The first visit after that can take up to a minute to load; after that it is fast.
+
+The live demo gets real news from The Guardian and stores users in MongoDB Atlas. All keys and the database address are kept in Render's environment settings, not in this repository.
+
 ## Features
 
 | Requirement | How it's met |
