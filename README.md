@@ -60,13 +60,17 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 53 API/service/repository tests with node:test + supertest
+npm test             # everything: server and client tests
+npm run test:server  # 53 API/service/repository tests with node:test + supertest
+npm run test:client  # 30 component tests with Vitest + React Testing Library
 ```
 
-The MongoDB repository tests (users, bookmarks and reading history) run too when a test database is given (a throwaway database is created and dropped):
+The client tests render components in a simulated browser (jsdom) with the API mocked, and use them the way a user would: typing into the sign-in form, starring a story, opening it, picking interests. They cover sign-in/sign-up errors, redirects for signed-out users, the "session ended" flow, saving and read markers on cards, and the list's loading/error/empty states. No server or API key is needed.
+
+The MongoDB repository tests (users, bookmarks and reading history) also run when a test database is given (a throwaway database is created and dropped):
 
 ```bash
-TEST_MONGODB_URI="mongodb+srv://..." npm test
+TEST_MONGODB_URI="mongodb+srv://..." npm run test:server
 ```
 
 ### User storage
@@ -107,6 +111,7 @@ NewsFlow/
         ├── hooks/               useArticles (pagination/cancellation), useCategories, useTheme…
         ├── components/          Layout, ArticleCard, BookmarkButton, ArticleList, FormField, CategoryChips, RouteGuards
         ├── pages/               My Feed, Explore, Saved/History, Interests, Account, Sign in/Sign up
+        ├── test/                Test setup and the mocked API (tests sit next to the code: *.test.jsx)
         └── styles/global.css    Mobile-first styles
 ```
 

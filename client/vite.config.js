@@ -11,4 +11,10 @@ export default defineConfig({
       '/api': { target: 'http://localhost:5000', changeOrigin: true },
     },
   },
+  // Component tests (npm test): a simulated browser (jsdom); the backend API is mocked.
+  test: {
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    restoreMocks: true,
+  },
 });
