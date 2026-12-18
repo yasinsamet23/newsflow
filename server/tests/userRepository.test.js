@@ -47,6 +47,23 @@ function repositoryContract(name, setup) {
       assert.deepEqual((await repo.findById(id)).categories, ['sports']);
       assert.equal(await repo.updateCategories('missing', ['sports']), null);
     });
+
+    test('updatePassword saves the new hash and moves tokenVersion on', async () => {
+      const { id, tokenVersion } = await repo.findByEmail(input.email);
+      const updated = await repo.updatePassword(id, 'new-hash');
+      assert.equal(updated.passwordHash, 'new-hash');
+      assert.equal(updated.tokenVersion, (tokenVersion ?? 0) + 1);
+      assert.equal((await repo.findById(id)).passwordHash, 'new-hash');
+      assert.equal(await repo.updatePassword('missing', 'x'), null);
+    });
+
+    test('delete removes the user', async () => {
+      const { id } = await repo.findByEmail(input.email);
+      assert.equal(await repo.delete(id), true);
+      assert.equal(await repo.findById(id), null);
+      assert.equal(await repo.findByEmail(input.email), null);
+      assert.equal(await repo.delete(id), false);
+    });
   });
 }
 

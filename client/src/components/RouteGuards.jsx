@@ -12,10 +12,13 @@ export function FullPageLoader() {
 
 /** Pages that only signed-in users can access. */
 export function ProtectedRoute() {
-  const { user, initializing } = useAuth();
+  const { user, initializing, flash } = useAuth();
   const location = useLocation();
   if (initializing) return <FullPageLoader />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // After the account was deleted there is no page to come back to; after a session ended,
+  // signing in again returns to the same page.
+  const deleted = flash?.tone === 'success';
+  if (!user) return <Navigate to="/login" replace state={deleted ? undefined : { from: location.pathname }} />;
   return <Outlet />;
 }
 

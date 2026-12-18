@@ -1,11 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client.js';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { api, setSessionEndedHandler } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
+  // A one-time message for the sign-in page: { message, tone: 'success' | 'error' }.
+  const [flash, setFlash] = useState(null);
+  const userRef = useRef(null);
+  userRef.current = user;
+
+  // If any request finds the session gone, show the sign-in page instead of a broken one.
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      if (!userRef.current) return;
+      setFlash({ message: 'Your session has ended. Please sign in again.', tone: 'error' });
+      setUser(null);
+    });
+    return () => setSessionEndedHandler(null);
+  }, []);
 
   // Restore the existing session from the cookie on page load.
   useEffect(() => {
@@ -42,9 +56,34 @@ export function AuthProvider({ children }) {
     return user;
   }, []);
 
+  const changePassword = useCallback(async (payload) => {
+    const { user } = await api.changePassword(payload);
+    setUser(user);
+    return user;
+  }, []);
+
+  const deleteAccount = useCallback(async (password) => {
+    await api.deleteAccount(password);
+    setFlash({ message: 'Your account and all of its data were deleted.', tone: 'success' });
+    setUser(null);
+  }, []);
+
+  const clearFlash = useCallback(() => setFlash(null), []);
+
   const value = useMemo(
-    () => ({ user, initializing, login, register, logout, updateCategories }),
-    [user, initializing, login, register, logout, updateCategories],
+    () => ({
+      user,
+      initializing,
+      flash,
+      login,
+      register,
+      logout,
+      updateCategories,
+      changePassword,
+      deleteAccount,
+      clearFlash,
+    }),
+    [user, initializing, flash, login, register, logout, updateCategories, changePassword, deleteAccount, clearFlash],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

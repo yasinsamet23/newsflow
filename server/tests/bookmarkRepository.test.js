@@ -76,6 +76,13 @@ function repositoryContract(name, setup) {
       // Saving one that is already saved is still fine at the limit.
       assert.equal((await repo.add('user-3', articleFor(1000))).created, false);
     });
+
+    test('removeAllForUser deletes every bookmark of that user only', async () => {
+      assert.equal(await repo.removeAllForUser('user-3'), MAX_BOOKMARKS);
+      assert.deepEqual(await repo.list('user-3'), []);
+      assert.equal((await repo.list('user-1')).length, 1);
+      assert.equal(await repo.removeAllForUser('nobody'), 0);
+    });
   });
 }
 

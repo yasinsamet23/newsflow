@@ -8,6 +8,7 @@ import FeedPage from './pages/FeedPage.jsx';
 import ExplorePage from './pages/ExplorePage.jsx';
 import PreferencesPage from './pages/PreferencesPage.jsx';
 import SavedPage from './pages/SavedPage.jsx';
+import AccountPage from './pages/AccountPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
               <Route path="/explore" element={<ExplorePage />} />
               <Route path="/saved" element={<SavedPage />} />
               <Route path="/interests" element={<PreferencesPage />} />
+              <Route path="/account" element={<AccountPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Route>

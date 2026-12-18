@@ -69,7 +69,7 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-h1, h2, h3, p {
+h1, h2, h3, p, dl, dd {
   margin: 0;
 }
 
@@ -172,6 +172,15 @@ img {
 .btn--ghost:hover:not(:disabled) {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+.btn--danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
 }
 
 .btn--sm {
@@ -289,14 +298,25 @@ img {
 }
 
 .user-chip {
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px 4px 4px;
+  padding: 0;
   border-radius: 999px;
   background: var(--surface-2);
+  color: var(--text);
   font-size: 0.9rem;
   font-weight: 600;
+  text-decoration: none;
+}
+
+/* On phones only the avatar is shown; it links to the Account page. */
+.user-chip__name {
+  display: none;
+}
+
+.user-chip.active {
+  box-shadow: 0 0 0 2px var(--primary);
 }
 
 .avatar {
@@ -321,7 +341,7 @@ img {
   inset: auto 0 0 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: calc(var(--bottomnav-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -834,6 +854,68 @@ img {
   color: var(--danger);
 }
 
+/* ---------- Account page ---------- */
+.panels {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.panel {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.panel--danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
+}
+
+.panel__title {
+  margin-bottom: 6px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.panel--danger .panel__title {
+  color: var(--danger);
+}
+
+.panel__text {
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.panel .btn {
+  white-space: normal;
+}
+
+.profile {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 0.95rem;
+}
+
+.profile dt {
+  color: var(--text-muted);
+}
+
+.profile dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Sign in / sign up ---------- */
 .auth {
   display: flex;
@@ -894,6 +976,12 @@ img {
   background: color-mix(in srgb, var(--danger) 10%, var(--surface));
   color: var(--danger);
   font-size: 0.92rem;
+}
+
+.alert--success {
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+  color: var(--success);
 }
 
 .demo-banner {
@@ -1034,7 +1122,11 @@ img {
   }
 
   .user-chip {
-    display: inline-flex;
+    padding: 4px 12px 4px 4px;
+  }
+
+  .user-chip__name {
+    display: inline;
   }
 }
 
@@ -1046,6 +1138,15 @@ img {
     display: flex;
     gap: 4px;
     margin-left: 24px;
+  }
+
+  /* Five menu items leave no room for the name on tablets; the avatar still links to Account. */
+  .user-chip {
+    padding: 0;
+  }
+
+  .user-chip__name {
+    display: none;
   }
 
   .topnav__link {
@@ -1101,6 +1202,14 @@ img {
    Desktop (≥ 1024px): 3 columns and a featured first story
    ========================================================================== */
 @media (min-width: 1024px) {
+  .user-chip {
+    padding: 4px 12px 4px 4px;
+  }
+
+  .user-chip__name {
+    display: inline;
+  }
+
   .grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 24px;

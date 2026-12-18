@@ -28,17 +28,22 @@ export function requireAuth(req, _res, next) {
   const token = req.cookies?.[cookieName];
   if (!token) return next(new AppError(401, 'You need to sign in to do that.'));
   try {
-    req.userId = verifySession(token).sub;
+    const payload = verifySession(token);
+    req.userId = payload.sub;
+    req.tokenVersion = payload.ver ?? 0;
     next();
   } catch {
     next(new AppError(401, 'Your session has expired. Please sign in again.'));
   }
 }
 
-/** Runs after requireAuth; loads the user and invalidates the session if the user was deleted. */
+/**
+ * Runs after requireAuth; loads the user. The session is rejected if the user was deleted
+ * or the password was changed after the session was created (tokenVersion moved on).
+ */
 export const loadUser = (userRepository) => async (req, res, next) => {
   const user = await userRepository.findById(req.userId);
-  if (!user) {
+  if (!user || (user.tokenVersion ?? 0) !== req.tokenVersion) {
     clearSessionCookie(res);
     return next(new AppError(401, 'Invalid session. Please sign in again.'));
   }

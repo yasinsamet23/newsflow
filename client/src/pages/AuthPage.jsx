@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Brand, ThemeToggle } from '../components/Layout.jsx';
-import { EyeIcon, EyeOffIcon } from '../components/Icons.jsx';
+import { Field, PasswordInput } from '../components/FormField.jsx';
 
 const COPY = {
   login: {
@@ -21,24 +21,10 @@ const COPY = {
   },
 };
 
-function Field({ id, label, error, hint, children }) {
-  return (
-    <div className={`field${error ? ' field--error' : ''}`}>
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error ? (
-        <p className="field__error" id={`${id}-msg`}>{error}</p>
-      ) : (
-        hint && <p className="field__hint" id={`${id}-msg`}>{hint}</p>
-      )}
-    </div>
-  );
-}
-
 export default function AuthPage({ mode }) {
   const isRegister = mode === 'register';
   const copy = COPY[mode];
-  const { login, register } = useAuth();
+  const { login, register, flash, clearFlash } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -46,7 +32,6 @@ export default function AuthPage({ mode }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const update = (e) => {
     const { name, value } = e.target;
@@ -56,6 +41,7 @@ export default function AuthPage({ mode }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    clearFlash();
     setFormError('');
     setFieldErrors({});
     setSubmitting(true);
@@ -88,6 +74,11 @@ export default function AuthPage({ mode }) {
         <h1 className="auth__title">{copy.title}</h1>
         <p className="auth__subtitle">{copy.subtitle}</p>
 
+        {flash && (
+          <div className={`alert${flash.tone === 'success' ? ' alert--success' : ''}`} role="status">
+            {flash.message}
+          </div>
+        )}
         {formError && <div className="alert" role="alert">{formError}</div>}
 
         <form onSubmit={handleSubmit} noValidate>
@@ -117,26 +108,14 @@ export default function AuthPage({ mode }) {
             error={fieldErrors.password}
             hint={isRegister ? 'At least 8 characters, with at least one letter and one number.' : undefined}
           >
-            <div className="input-group">
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={isRegister ? 'new-password' : 'current-password'}
-                value={form.password}
-                onChange={update}
-                required
-                {...aria('password')}
-              />
-              <button
-                type="button"
-                className="input-group__btn"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-              >
-                {showPassword ? <EyeOffIcon width={20} height={20} /> : <EyeIcon width={20} height={20} />}
-              </button>
-            </div>
+            <PasswordInput
+              id="password"
+              autoComplete={isRegister ? 'new-password' : 'current-password'}
+              value={form.password}
+              onChange={update}
+              required
+              error={fieldErrors.password}
+            />
           </Field>
 
           <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>

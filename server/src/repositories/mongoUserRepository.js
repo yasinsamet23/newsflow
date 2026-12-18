@@ -57,5 +57,19 @@ export async function createMongoUserRepository(db) {
       );
       return toUser(doc);
     },
+
+    async updatePassword(id, passwordHash) {
+      const doc = await users.findOneAndUpdate(
+        { _id: id },
+        { $set: { passwordHash, updatedAt: new Date().toISOString() }, $inc: { tokenVersion: 1 } },
+        { returnDocument: 'after' },
+      );
+      return toUser(doc);
+    },
+
+    async delete(id) {
+      const { deletedCount } = await users.deleteOne({ _id: id });
+      return deletedCount === 1;
+    },
   };
 }

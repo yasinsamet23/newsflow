@@ -16,7 +16,7 @@ export function toPublicBookmark({ userId, ...bookmark }) {
 
 /**
  * Saved articles in the JSON file. Same interface as mongoBookmarkRepository.js:
- *   list(userId), add(userId, article), remove(userId, articleId)
+ *   list(userId), add(userId, article), remove(userId, articleId), removeAllForUser(userId)
  * A bookmark is a copy of the article (id, title, url, ...) plus userId and savedAt,
  * so the Saved page still works after the story has left the news feed.
  */
@@ -46,6 +46,15 @@ export function createBookmarkRepository(store) {
         const bookmark = { ...article, userId, savedAt: new Date().toISOString() };
         data.bookmarks.push(bookmark);
         return { bookmark: toPublicBookmark(bookmark), created: true };
+      });
+    },
+
+    /** Deletes every bookmark of the user (account deletion); returns how many were removed. */
+    async removeAllForUser(userId) {
+      return store.update((data) => {
+        const before = data.bookmarks?.length ?? 0;
+        data.bookmarks = (data.bookmarks ?? []).filter((b) => b.userId !== userId);
+        return before - data.bookmarks.length;
       });
     },
 

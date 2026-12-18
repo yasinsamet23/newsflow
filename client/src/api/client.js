@@ -10,6 +10,13 @@ export class ApiError extends Error {
   }
 }
 
+// Called when the server says the session is gone (signed out in another tab,
+// password changed on another device, account deleted, cookie expired).
+let onSessionEnded = null;
+export function setSessionEndedHandler(handler) {
+  onSessionEnded = handler;
+}
+
 async function request(path, { method = 'GET', body, signal } = {}) {
   let res;
   try {
@@ -24,6 +31,9 @@ async function request(path, { method = 'GET', body, signal } = {}) {
     if (err.name === 'AbortError') throw err;
     throw new ApiError('Could not reach the server. Please check your internet connection.', 0);
   }
+
+  // A 401 from /auth/* is expected (wrong password, not signed in yet); anywhere else the session ended.
+  if (res.status === 401 && !path.startsWith('/auth/')) onSessionEnded?.();
 
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
@@ -50,6 +60,8 @@ export const api = {
   feed: ({ page }, signal) => request(`/news/feed${qs({ page })}`, { signal }),
   news: ({ category, q, page }, signal) => request(`/news${qs({ category, q, page })}`, { signal }),
   updatePreferences: (categories) => request('/users/me/preferences', { method: 'PUT', body: { categories } }),
+  changePassword: (payload) => request('/users/me/password', { method: 'PUT', body: payload }),
+  deleteAccount: (password) => request('/users/me', { method: 'DELETE', body: { password } }),
   bookmarks: (signal) => request('/bookmarks', { signal }),
   addBookmark: (article) => request('/bookmarks', { method: 'POST', body: article }),
   removeBookmark: (id) => request(`/bookmarks/${encodeURIComponent(id)}`, { method: 'DELETE' }),

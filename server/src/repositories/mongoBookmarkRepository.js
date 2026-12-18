@@ -45,6 +45,11 @@ export async function createMongoBookmarkRepository(db) {
       }
     },
 
+    async removeAllForUser(userId) {
+      const { deletedCount } = await bookmarks.deleteMany({ userId });
+      return deletedCount;
+    },
+
     async remove(userId, articleId) {
       const { deletedCount } = await bookmarks.deleteOne({ _id: keyOf(userId, articleId) });
       return deletedCount === 1;

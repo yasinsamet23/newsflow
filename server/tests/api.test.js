@@ -200,3 +200,68 @@ describe('Bookmarks', () => {
     assert.deepEqual(res.body.bookmarks.map((b) => b.id), [bookmarks[1].id]);
   });
 });
+
+describe('Account management', () => {
+  let app;
+  const user = { name: 'Sam Lee', email: 'sam@example.com', password: 'secure123' };
+  const newPassword = 'better456';
+  const story = { title: 'Saved story', url: 'https://example.com/saved-story' };
+
+  before(async () => {
+    app = await buildApp();
+  });
+
+  test('changing the password checks the current one and the new password rules', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/auth/register').send(user).expect(201);
+
+    let res = await agent.put('/api/users/me/password').send({ currentPassword: 'wrong999', newPassword }).expect(400);
+    assert.equal(res.body.error.details[0].field, 'currentPassword');
+    res = await agent.put('/api/users/me/password').send({ currentPassword: user.password, newPassword: 'short' }).expect(400);
+    assert.equal(res.body.error.details[0].field, 'newPassword');
+    await agent
+      .put('/api/users/me/password')
+      .send({ currentPassword: user.password, newPassword: user.password })
+      .expect(400);
+    await request(app).put('/api/users/me/password').send({ currentPassword: user.password, newPassword }).expect(401);
+  });
+
+  test('after a password change this device stays signed in, other devices are signed out', async () => {
+    const thisDevice = request.agent(app);
+    const otherDevice = request.agent(app);
+    await thisDevice.post('/api/auth/login').send(user).expect(200);
+    await otherDevice.post('/api/auth/login').send(user).expect(200);
+
+    const res = await thisDevice
+      .put('/api/users/me/password')
+      .send({ currentPassword: user.password, newPassword })
+      .expect(200);
+    assert.equal(res.body.user.passwordHash, undefined);
+    assert.equal(res.body.user.tokenVersion, undefined);
+
+    await thisDevice.get('/api/auth/me').expect(200);
+    await otherDevice.get('/api/auth/me').expect(401);
+    await request(app).post('/api/auth/login').send(user).expect(401);
+    await request(app).post('/api/auth/login').send({ email: user.email, password: newPassword }).expect(200);
+  });
+
+  test('deleting the account needs the password and removes the user and their bookmarks', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({ email: user.email, password: newPassword }).expect(200);
+    await agent.post('/api/bookmarks').send(story).expect(201);
+
+    await agent.delete('/api/users/me').send({ password: 'wrong999' }).expect(400);
+    await agent.delete('/api/users/me').send({}).expect(400);
+    await agent.get('/api/auth/me').expect(200);
+
+    const res = await agent.delete('/api/users/me').send({ password: newPassword }).expect(204);
+    assert.match(res.headers['set-cookie'][0], /nf_session=;/);
+    await agent.get('/api/auth/me').expect(401);
+    await request(app).post('/api/auth/login').send({ email: user.email, password: newPassword }).expect(401);
+
+    // Signing up again with the same email starts from nothing: no saved articles are left.
+    const again = request.agent(app);
+    await again.post('/api/auth/register').send(user).expect(201);
+    assert.deepEqual((await again.get('/api/bookmarks').expect(200)).body.bookmarks, []);
+  });
+});

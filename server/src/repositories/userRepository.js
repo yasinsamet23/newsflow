@@ -56,11 +56,33 @@ export function createUserRepository(store) {
         return user;
       });
     },
+
+    /** Saves the new hash and bumps tokenVersion, which ends every session issued before. */
+    async updatePassword(id, passwordHash) {
+      return store.update((data) => {
+        const user = data.users.find((u) => u.id === id);
+        if (!user) return null;
+        user.passwordHash = passwordHash;
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+        user.updatedAt = new Date().toISOString();
+        return user;
+      });
+    },
+
+    /** Returns true when the user was deleted. */
+    async delete(id) {
+      return store.update((data) => {
+        const index = data.users.findIndex((u) => u.id === id);
+        if (index === -1) return false;
+        data.users.splice(index, 1);
+        return true;
+      });
+    },
   };
 }
 
-/** Strips sensitive fields such as the password hash before sending to the client. */
+/** Strips sensitive and internal fields (password hash, session version) before sending to the client. */
 export function toPublicUser(user) {
-  const { passwordHash, ...rest } = user;
+  const { passwordHash, tokenVersion, ...rest } = user;
   return rest;
 }

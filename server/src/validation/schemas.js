@@ -12,6 +12,22 @@ const email = z
 
 const category = z.string().refine(isValidCategory, 'Invalid category.');
 
+/** The password rules for sign-up and password changes (72 = bcrypt's input limit). */
+function newPassword(label = 'Password') {
+  return z
+    .string({ error: `${label} is required.` })
+    .min(8, `${label} must be at least 8 characters.`)
+    .max(72, `${label} must be at most 72 characters.`)
+    .regex(/\p{L}/u, `${label} must contain at least one letter.`)
+    .regex(/\d/, `${label} must contain at least one number.`);
+}
+
+const currentPassword = () =>
+  z
+    .string({ error: 'Please enter your current password.' })
+    .min(1, 'Please enter your current password.')
+    .max(72);
+
 export const registerSchema = z.object({
   name: z
     .string({ error: 'Full name is required.' })
@@ -19,17 +35,27 @@ export const registerSchema = z.object({
     .min(2, 'Full name must be at least 2 characters.')
     .max(60, 'Full name must be at most 60 characters.'),
   email,
-  password: z
-    .string({ error: 'Password is required.' })
-    .min(8, 'Password must be at least 8 characters.')
-    .max(72, 'Password must be at most 72 characters.')
-    .regex(/\p{L}/u, 'Password must contain at least one letter.')
-    .regex(/\d/, 'Password must contain at least one number.'),
+  password: newPassword(),
 });
 
 export const loginSchema = z.object({
   email,
   password: z.string({ error: 'Password is required.' }).min(1, 'Password is required.').max(72),
+});
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: currentPassword(),
+    newPassword: newPassword('New password'),
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'The new password must be different from the current one.',
+    path: ['newPassword'],
+  });
+
+/** Deleting the account asks for the password again, so an unattended signed-in browser is not enough. */
+export const deleteAccountSchema = z.object({
+  password: currentPassword(),
 });
 
 export const preferencesSchema = z.object({

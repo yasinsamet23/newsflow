@@ -22,6 +22,7 @@ The live demo gets real news from The Guardian and stores users in MongoDB Atlas
 | Secure sign-up/sign-in | bcrypt password hashing, JWT in an httpOnly cookie, rate limiting, input validation |
 | API key security | The key lives only in the server's `.env` file and is never sent to the browser. The client fetches news through the backend |
 | Save for later | A star on every story saves it to the **Saved** page. Bookmarks belong to the user's account, so they are there on any device |
+| Account and data control | On the **Account** page users can change their password (other devices are signed out) or delete their account, which removes the user and all of their saved articles from the database |
 | Clean, modern UI | Light/dark theme, skeleton loading, a featured story card, news search |
 | **Responsive** | Mobile-first CSS, bottom navigation bar on mobile, swipeable category chips, 1/2/3-column grid |
 
@@ -58,7 +59,7 @@ NODE_ENV=production npm start    # Express serves both the API and the built UI
 ### Tests
 
 ```bash
-npm test           # 38 API/service/repository tests with node:test + supertest
+npm test           # 44 API/service/repository tests with node:test + supertest
 ```
 
 The MongoDB repository tests (users and bookmarks) run too when a test database is given (a throwaway database is created and dropped):
@@ -103,8 +104,8 @@ NewsFlow/
         ├── api/client.js        Single API layer
         ├── context/             AuthContext (session), BookmarksContext (saved articles)
         ├── hooks/               useArticles (pagination/cancellation), useCategories, useTheme…
-        ├── components/          Layout, ArticleCard, BookmarkButton, ArticleList, CategoryChips, RouteGuards
-        ├── pages/               My Feed, Explore, Saved, Interests, Sign in/Sign up
+        ├── components/          Layout, ArticleCard, BookmarkButton, ArticleList, FormField, CategoryChips, RouteGuards
+        ├── pages/               My Feed, Explore, Saved, Interests, Account, Sign in/Sign up
         └── styles/global.css    Mobile-first styles
 ```
 
@@ -118,11 +119,13 @@ NewsFlow/
 ## Security
 
 - **Passwords** are hashed with bcrypt (cost 12). The hash is never returned in any response.
+- **Password changes** require the current password and sign out every other device: each session carries the user's session version, which a password change increases.
+- **Right to erasure:** Deleting the account (password required) removes the user record and every saved article. Saved articles are deleted first, so a failure never leaves data without an owner.
 - **Bookmarks** are private to their owner: every query is scoped to the signed-in user, the article is re-validated and cleaned on the server (only http/https links, HTML stripped, the id is derived from the URL on the server), and each user can save at most 200 articles.
 - **Unique emails** are enforced by the storage layer too (a unique index in MongoDB), so two simultaneous sign-ups with the same email cannot both succeed.
 - **Sessions:** The JWT is kept in an `httpOnly` + `SameSite=Strict` cookie (+ `Secure` in production). JavaScript cannot read it (XSS protection), and it is not sent on cross-site requests (CSRF protection).
 - **Timing-attack mitigation:** A bcrypt comparison runs even when the user does not exist, and the error message is generic ("Invalid email or password").
-- **Rate limiting:** 20 attempts per 15 minutes on sign-in/sign-up, 300 requests per 15 minutes on the rest of the API.
+- **Rate limiting:** 20 attempts per 15 minutes on sign-in/sign-up, 10 on password change and account deletion, 300 requests per 15 minutes on the rest of the API.
 - **Input validation:** All bodies and query parameters go through zod schemas. JSON bodies are limited to 10 KB.
 - **Security headers:** Helmet adds CSP, X-Frame-Options and more. CORS is only open to `CLIENT_URL`.
 - **XSS:** Links from external APIs are only accepted if they are `http(s)` (`javascript:` links are dropped). HTML in text is stripped.
@@ -157,6 +160,8 @@ Other improvements:
 | GET | `/api/news?category=sports&page=1` | Category news 🔒 |
 | GET | `/api/news?q=artificial intelligence` | Search news 🔒 |
 | PUT | `/api/users/me/preferences` | Update interests (`categories: []`) 🔒 |
+| PUT | `/api/users/me/password` | Change password (`currentPassword`, `newPassword`); signs out other devices 🔒 |
+| DELETE | `/api/users/me` | Delete the account and all saved articles (`password`) 🔒 |
 | GET | `/api/bookmarks` | Saved articles, newest first 🔒 |
 | POST | `/api/bookmarks` | Save an article (`title`, `url`, optional `description`, `imageUrl`, `source`, `author`, `publishedAt`, `category`). 201 when new, 200 when already saved 🔒 |
 | DELETE | `/api/bookmarks/:id` | Remove a saved article 🔒 |

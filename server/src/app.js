@@ -25,7 +25,7 @@ const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
  */
 export function createApp({ userRepository, bookmarkRepository, newsService }) {
   const app = express();
-  const authService = createAuthService({ userRepository });
+  const authService = createAuthService({ userRepository, bookmarkRepository });
 
   if (config.isProduction) app.set('trust proxy', 1);
 
@@ -62,7 +62,7 @@ export function createApp({ userRepository, bookmarkRepository, newsService }) {
   const authenticated = [requireAuth, loadUser(userRepository)];
   app.use('/api/auth', createAuthRouter({ authService, userRepository }));
   app.use('/api/news', ...authenticated, createNewsRouter({ newsService }));
-  app.use('/api/users', ...authenticated, createUserRouter({ userRepository }));
+  app.use('/api/users', ...authenticated, createUserRouter({ userRepository, authService }));
   app.use('/api/bookmarks', ...authenticated, createBookmarkRouter({ bookmarkRepository }));
   app.use('/api', notFound);
 

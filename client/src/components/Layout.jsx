@@ -2,13 +2,24 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../hooks/useTheme.js';
 import { useDemoMode } from '../hooks/useDemoMode.js';
-import { CompassIcon, HomeIcon, LogoMark, LogoutIcon, MoonIcon, SlidersIcon, StarIcon, SunIcon } from './Icons.jsx';
+import {
+  CompassIcon,
+  HomeIcon,
+  LogoMark,
+  LogoutIcon,
+  MoonIcon,
+  SettingsIcon,
+  SlidersIcon,
+  StarIcon,
+  SunIcon,
+} from './Icons.jsx';
 
 const NAV_ITEMS = [
   { to: '/', label: 'My Feed', Icon: HomeIcon, end: true },
   { to: '/explore', label: 'Explore', Icon: CompassIcon },
   { to: '/saved', label: 'Saved', Icon: StarIcon },
   { to: '/interests', label: 'Interests', Icon: SlidersIcon },
+  { to: '/account', label: 'Account', Icon: SettingsIcon },
 ];
 
 export function ThemeToggle() {
@@ -55,10 +66,10 @@ export default function Layout() {
           </nav>
           <div className="topbar__actions">
             <ThemeToggle />
-            <div className="user-chip" title={user.email}>
+            <NavLink to="/account" className="user-chip" title="Account settings" aria-label="Account settings">
               <span className="avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
               <span className="user-chip__name">{user.name.split(' ')[0]}</span>
-            </div>
+            </NavLink>
             <button type="button" className="icon-btn" onClick={handleLogout} aria-label="Sign out" title="Sign out">
               <LogoutIcon />
             </button>
